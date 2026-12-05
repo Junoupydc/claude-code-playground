@@ -54,7 +54,7 @@ export function register(on) {
         : await measure($, risk, cwd);
       summary = mine.report.summary;
 
-      opened = await $.ui.open({ id: PANE_ID, title: "Blast Radius", focus: true, rows: paneRows(mine.report) });
+      opened = await $.ui.open({ id: PANE_ID, title: "Blast Radius", focus: true, closeOnEscape: true, rows: paneRows(mine.report) });
       if (!opened.isPlaced) {
         mine.where = "band";
       }
@@ -96,7 +96,7 @@ export function register(on) {
       return next(e);
     }
     const why = {
-      cancel: "the user pressed Cancel",
+      cancel: "the user pressed Cancel or Esc",
       timeout: "no answer within 10 minutes",
       interrupted: "the turn was interrupted",
       error: "Blast Radius hit an error while holding it",
@@ -104,6 +104,14 @@ export function register(on) {
     return {
       deny: `Blast Radius held this command and did not run it: ${why}. It would have: ${summary}. Do not retry it unless the user asks you to.`,
     };
+  });
+
+  // Esc (or the person's close mark) on the pane answers Cancel.
+  on("ui.close", ($, e, next) => {
+    if (e.id === PANE_ID && e.origin?.kind === "person" && held !== null && held.decision === null) {
+      held.decision = "cancel";
+    }
+    return next(e);
   });
 
   on("ui.render", { component: "Pane" }, ($, e, next) => {
@@ -518,9 +526,9 @@ function draw(t, state) {
         marginTop: 1,
         gap: 2,
         children: [
-          Button({ key: "proceed", label: "Proceed", hotkey: "1", plain: true, onPress: decide("proceed") }),
-          Button({ key: "cancel", label: "Cancel", hotkey: "2", plain: true, autoFocus: true, onPress: decide("cancel") }),
-          Text({ key: "hint", dimColor: true, children: "Claude is waiting on your answer" }),
+          Button({ key: "proceed", label: "Proceed", hotkey: "1", plain: true, autoFocus: true, onPress: decide("proceed") }),
+          Button({ key: "cancel", label: "Cancel", hotkey: "2", plain: true, onPress: decide("cancel") }),
+          Text({ key: "hint", dimColor: true, children: "Enter: Proceed · Esc: Cancel" }),
         ],
       }),
     ],
